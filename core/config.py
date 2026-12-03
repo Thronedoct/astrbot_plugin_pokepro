@@ -154,13 +154,6 @@ class CommandConfig(ConfigNode):
     pool: list[str]
 
 
-class SchedulerConfig(ConfigNode):
-    enabled: bool
-    cron: str
-    target: list[str]
-    times: int
-
-
 class PluginConfig(ConfigNode):
     on_poke: bool
     poke_cd: int
@@ -179,14 +172,11 @@ class PluginConfig(ConfigNode):
     poke_interval: float
     poke_keywords: list[str]
 
-    scheduler: SchedulerConfig
-
     _plugin_name = "astrbot_plugin_pokepro"
 
     def __init__(self, cfg: AstrBotConfig, context: Context):
         super().__init__(cfg)
         self.context = context
-        self.target_list = self._parse_target()
 
         self.root_dir = Path(get_astrbot_root())
         self.data_dir = Path(get_astrbot_plugin_data_path()) / self._plugin_name
@@ -198,16 +188,6 @@ class PluginConfig(ConfigNode):
         self.meme_image_pool = self._collect_meme_images()
         self._ensure_non_empty_pools()
         self.save_config()
-
-    def _parse_target(self) -> list[tuple[str, str]]:
-        target_list = []
-        for arg in self.scheduler.target:
-            try:
-                group, qq = arg.split(":")
-                target_list.append((group, qq))
-            except ValueError:
-                pass
-        return target_list
 
     def _ensure_non_empty_pools(self) -> None:
         if not self.face.pool:

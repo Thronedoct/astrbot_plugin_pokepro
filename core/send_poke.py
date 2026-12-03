@@ -72,25 +72,12 @@ class PokeSender:
         times: int = 1,
     ):
         """从事件发送戳一戳"""
-        if not target_ids:
-            return
-
-        group_id = event.get_group_id()
-
-        for tid in target_ids:
-            for _ in range(times):
-                try:
-                    await self.poke_func(
-                        client=event.bot,
-                        user_id=tid,
-                        group_id=group_id,
-                    )
-                except Exception as e:
-                    logger.warning(f"戳一戳失败 user_id={tid}: {e}")
-
-                await asyncio.sleep(self.cfg.poke_interval)
-
-    # ========= 直接 client 发送 =========
+        await self.client_send(
+            event.bot,
+            target_ids=target_ids,
+            group_id=event.get_group_id(),
+            times=times,
+        )
 
     async def client_send(
         self,
@@ -99,11 +86,19 @@ class PokeSender:
         target_ids: Sequence[str | int],
         group_id: str | int | None = None,
         times: int = 1,
-    ):
-        """直接使用 client 发送戳一戳"""
-        if not target_ids:
-            return
+    ) -> int:
+        """Send pokes through a OneBot client.
 
+        Args:
+            client: Client associated with the target session.
+            target_ids: QQ user IDs to poke.
+            group_id: QQ group ID, or None for private pokes.
+            times: Number of attempts per user.
+
+        Returns:
+            Number of successfully sent pokes.
+        """
+        sent = 0
         for tid in target_ids:
             for _ in range(times):
                 try:
@@ -113,6 +108,9 @@ class PokeSender:
                         group_id=group_id,
                     )
                 except Exception as e:
-                    logger.warning(f"戳一戳失败 user_id={tid}: {e}")
+                    logger.warning("Failed to send poke to user %s: %s", tid, e)
+                else:
+                    sent += 1
 
                 await asyncio.sleep(self.cfg.poke_interval)
+        return sent

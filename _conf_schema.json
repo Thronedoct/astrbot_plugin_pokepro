@@ -326,41 +326,5 @@
             "机器人",
             "bot"
         ]
-    },
-    "scheduler": {
-        "description": "定时戳配置",
-        "type": "object",
-        "items": {
-            "enabled": {
-                "description": "是否启用",
-                "type": "bool",
-                "default": true
-            },
-            "cron": {
-                "description": "定时触发",
-                "hint": "使用 Cron 表达式（分 时 日 月 周）定义。例如：“30 22 * * *” 表示每天 22:30 触发",
-                "type": "string",
-                "default": "30 22 * * *"
-            },
-            "target": {
-                "description": "发戳目标",
-                "hint": "定义在哪个群戳谁，格式为 群号:QQ号",
-                "type": "list",
-                "default": [
-                    "460973561:1959676873"
-                ]
-            },
-            "times": {
-                "description": "戳的次数",
-                "hint": "定义每个目标用户戳多少次",
-                "type": "int",
-                "slider": {
-                    "min": 1,
-                    "max": 10,
-                    "step": 1
-                },
-                "default": 1
-            }
-        }
     }
 }
