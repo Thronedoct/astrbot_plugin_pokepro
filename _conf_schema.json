@@ -39,6 +39,7 @@
         "default": 0.1
     },
     "antipoke": {
+        "collapsed": true,
         "description": "反戳",
         "type": "object",
         "items": {
@@ -67,6 +68,7 @@
         }
     },
     "llm": {
+        "collapsed": true,
         "description": "LLM 回复",
         "type": "object",
         "items": {
@@ -90,6 +92,7 @@
         }
     },
     "face": {
+        "collapsed": true,
         "description": "回复QQ表情",
         "type": "object",
         "items": {
@@ -146,6 +149,7 @@
         }
     },
     "meme": {
+        "collapsed": true,
         "description": "回复表情包",
         "type": "object",
         "items": {
@@ -177,6 +181,7 @@
         }
     },
     "record": {
+        "collapsed": true,
         "description": "回复语音",
         "type": "object",
         "items": {
@@ -200,6 +205,7 @@
         }
     },
     "ban": {
+        "collapsed": true,
         "description": "禁言",
         "type": "object",
         "items": {
@@ -251,6 +257,7 @@
         }
     },
     "command": {
+        "collapsed": true,
         "description": "触发命令",
         "type": "object",
         "items": {

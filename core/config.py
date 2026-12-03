@@ -4,8 +4,8 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
-from types import MappingProxyType, UnionType
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from types import MappingProxyType
+from typing import Any, get_type_hints
 
 from astrbot.api import logger
 from astrbot.core.config.astrbot_config import AstrBotConfig
@@ -21,16 +21,6 @@ from .model import PokeModel
 
 
 class ConfigNode:
-    """
-    配置节点, 把 dict 变成强类型对象。
-
-    规则：
-    - schema 来自子类类型注解
-    - 声明字段：读写，写回底层 dict
-    - 未声明字段和下划线字段：仅挂载属性，不写回
-    - 支持 ConfigNode 多层嵌套（lazy + cache）
-    """
-
     _SCHEMA_CACHE: dict[type, dict[str, type]] = {}
     _FIELDS_CACHE: dict[type, set[str]] = {}
 
@@ -42,51 +32,33 @@ class ConfigNode:
     def _fields(cls) -> set[str]:
         return cls._FIELDS_CACHE.setdefault(
             cls,
-            {k for k in cls._schema() if not k.startswith("_")},
+            {key for key in cls._schema() if not key.startswith("_")},
         )
-
-    @staticmethod
-    def _is_optional(tp: type) -> bool:
-        if get_origin(tp) in (Union, UnionType):
-            return type(None) in get_args(tp)
-        return False
 
     def __init__(self, data: MutableMapping[str, Any]):
         object.__setattr__(self, "_data", data)
         object.__setattr__(self, "_children", {})
-        for key, tp in self._schema().items():
-            if key.startswith("_"):
-                continue
-            if key in data:
-                continue
-            if hasattr(self.__class__, key):
-                continue
-            if self._is_optional(tp):
-                continue
-            logger.warning(f"[config:{self.__class__.__name__}] 缺少字段: {key}")
+        for key in self._fields():
+            if key not in data:
+                logger.warning(f"[config:{self.__class__.__name__}] miss key: {key}")
 
     def __getattr__(self, key: str) -> Any:
-        if key in self._fields():
-            value = self._data.get(key)
-            tp = self._schema().get(key)
+        if key not in self._fields():
+            raise AttributeError(key)
 
-            if isinstance(tp, type) and issubclass(tp, ConfigNode):
-                children: dict[str, ConfigNode] = self.__dict__["_children"]
-                if key not in children:
-                    if not isinstance(value, MutableMapping):
-                        raise TypeError(
-                            f"[config:{self.__class__.__name__}] "
-                            f"字段 {key} 期望 dict，实际是 {type(value).__name__}"
-                        )
-                    children[key] = tp(value)
-                return children[key]
-
-            return value
-
-        if key in self.__dict__:
-            return self.__dict__[key]
-
-        raise AttributeError(key)
+        value = self._data.get(key)
+        field_type = self._schema()[key]
+        if isinstance(field_type, type) and issubclass(field_type, ConfigNode):
+            children: dict[str, ConfigNode] = self.__dict__["_children"]
+            if key not in children:
+                if not isinstance(value, MutableMapping):
+                    raise TypeError(
+                        f"[config:{self.__class__.__name__}] "
+                        f"key {key} requires a mapping, got {type(value).__name__}"
+                    )
+                children[key] = field_type(value)
+            return children[key]
+        return value
 
     def __setattr__(self, key: str, value: Any) -> None:
         if key in self._fields():
@@ -95,23 +67,14 @@ class ConfigNode:
         object.__setattr__(self, key, value)
 
     def raw_data(self) -> Mapping[str, Any]:
-        """
-        底层配置 dict 的只读视图
-        """
         return MappingProxyType(self._data)
 
     def save_config(self) -> None:
-        """
-        保存配置到磁盘（仅允许在根节点调用）
-        """
         if not isinstance(self._data, AstrBotConfig):
             raise RuntimeError(
-                f"{self.__class__.__name__}.save_config() 只能在根配置节点上调用"
+                f"{self.__class__.__name__}.save_config() requires AstrBotConfig"
             )
         self._data.save_config()
-
-
-# ============ 插件自定义配置 ==================
 
 
 class AntiPokeConfig(ConfigNode):
