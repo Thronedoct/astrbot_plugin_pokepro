@@ -4,7 +4,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,10 +15,27 @@ config = importlib.import_module(f"{ROOT.name}.core.config")
 class PokeEventTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.bot = plugin.PokeproPlugin.__new__(plugin.PokeproPlugin)
-        self.bot.cfg = SimpleNamespace(on_poke=False, poke_keywords=["bot"], poke_max_times=5,
-                                       poke_interval=0, hit_poke_keywords=lambda value: "bot" in value)
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.path = Path(tmp) / "config.json"
+        schema = json.loads((ROOT / "_conf_schema.json").read_text("utf-8-sig"))
+        cfg = plugin.AstrBotConfig(str(self.path), schema=schema)
+        cfg.update(
+            on_poke=False,
+            poke_max_times=5,
+            poke_interval=0,
+            poke_keywords=" 笨蛋，人机, bot\r助手\r\n拍一拍\n，",
+        )
+        with (
+            patch.object(config, "get_astrbot_plugin_data_path", return_value=tmp),
+            patch.object(config.PluginConfig, "_ensure_non_empty_pools"),
+            patch.object(config.PluginConfig, "_collect_meme_images", return_value=[]),
+        ):
+            self.bot.cfg = config.PluginConfig(cfg, Mock())
         self.bot.sender = plugin.PokeSender(self.bot.cfg)
-        self.client = Mock(group_poke=AsyncMock(), get_login_info=AsyncMock(return_value={"user_id": 10001}))
+        self.client = Mock(
+            group_poke=AsyncMock(),
+            get_login_info=AsyncMock(return_value={"user_id": 10001}),
+        )
         adapter = Mock(spec=plugin.AiocqhttpAdapter)
         adapter.get_client.return_value = self.client
         self.bot.context = Mock(get_platform_inst=Mock(return_value=adapter))
@@ -50,6 +66,7 @@ class PokeEventTest(unittest.IsolatedAsyncioTestCase):
         event.is_admin.return_value = False
         event.get_messages.return_value = []
         await self.bot.on_poke_cmd(event)
+        event.stop_event.assert_called_once_with()
         self.client.get_group_msg_history.assert_not_called()
         self.assertEqual(self.client.group_poke.await_count, 1)
         event.message_str = "戳"
@@ -59,16 +76,9 @@ class PokeEventTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.client.group_poke.await_count, 2)
 
     def test_legacy_config_is_saved_as_complete_keywords(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "config.json"
-            schema = json.loads((ROOT / "_conf_schema.json").read_text("utf-8-sig"))
-            cfg = plugin.AstrBotConfig(str(path), schema=schema)
-            cfg["poke_keywords"] = " 笨蛋，人机, bot ，"
-            with (
-                patch.object(config, "get_astrbot_plugin_data_path", return_value=tmp),
-                patch.object(config.PluginConfig, "_ensure_non_empty_pools"),
-                patch.object(config.PluginConfig, "_collect_meme_images", return_value=[]),
-            ):
-                instance = config.PluginConfig(cfg, Mock())
-            self.assertEqual(json.loads(path.read_text("utf-8-sig"))["poke_keywords"], ["笨蛋", "人机", "bot"])
-            self.assertFalse(instance.hit_poke_keywords("人"))
+        saved = json.loads(self.path.read_text("utf-8-sig"))
+        self.assertEqual(
+            saved["poke_keywords"], ["笨蛋", "人机", "bot", "助手", "拍一拍"]
+        )
+        self.assertTrue(self.bot.cfg.hit_poke_keywords("你好助手"))
+        self.assertFalse(self.bot.cfg.hit_poke_keywords("人"))

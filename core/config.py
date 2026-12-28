@@ -140,10 +140,10 @@ class PluginConfig(ConfigNode):
 
     def __init__(self, cfg: AstrBotConfig, context: Context):
         super().__init__(cfg)
-        # Older installations stored the keyword list as comma-separated text.
+        # Legacy configs used commas or line breaks to separate keywords.
         if isinstance(self.poke_keywords, str):
             self.poke_keywords = [
-                word.strip() for word in re.split(r"[,，\n]", self.poke_keywords)
+                word.strip() for word in re.split(r"[,，\r\n]+", self.poke_keywords)
                 if word.strip()
             ]
         self.context = context
